@@ -781,6 +781,10 @@ On 2026-11-22 all **eight** live probes read `1` against `v1.37.9` and `0` again
   to `forge-local`, with `contents: read` and actions pinned by full SHA. The server suite has a
   known load flake (see the sync notes above): re-run a red job. Never `continue-on-error` it,
   because a red run must block the deploy.
+  The `npm ci` step gets the job's read-only `GITHUB_TOKEN`, because `@vscode/ripgrep`'s postinstall
+  downloads through api.github.com and runner IPs are rate-limited without it (403, first run
+  2026-12-19). Every dependency's install script in that step can read the token. It is
+  `contents: read` on a public repo and expires with the job.
 - **probe:** three-state; exits 0 when a workflow at `<ref>` runs on a push to `forge-local`:
   ```
   python3 - <ref> <<'PY'
