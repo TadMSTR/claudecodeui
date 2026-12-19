@@ -104,6 +104,18 @@ here so the next sync knows the state.
   auto-declined, and `POST /api/agent` can pass `unattended: false` to keep them open.
   PR #1714 (1.37.8): an opt-in outbound webhook channel, left unconfigured (#1471).
 
+## Deploy (from 1.37.9, deploy-standard p6c)
+
+Forge no longer runs the dev checkout. `forge-deploy cloudcli` builds a release from a
+`forge-local` commit in the deploy-only clone `~/deploy/claudecodeui` (origin = this fork, whose
+default branch is `forge-local`) into `~/apps/cloudcli/releases/<sha>`. It runs `npm ci`,
+`npm run build` and `npm prune --omit=dev`, then a `cli.js --version` probe, and switches
+`current`. `~/scripts/cloudcli.sh` execs `current/`. A change ships as a PR into `forge-local`
+(its `forge-ci` run is the check), then a forge-deploy row with the build's cleared record, then
+Ted's restart. The dev checkout `~/repos/personal/claudecodeui` is for development only.
+Building or `npm link`ing there changes nothing that runs, except through `cloudcli.sh`'s
+transitional fallback (no release at `current`), which p7 removes together with the root `npm link`.
+
 ## Deploy (2026-11-22)
 
 `forge-local` moved from `48ad111d` (`v1.37.4`) to `d36dbd01` and deployed by
@@ -754,6 +766,42 @@ On 2026-11-22 all **eight** live probes read `1` against `v1.37.9` and `0` again
   per session in about 600 samples. **Exception, #1117 (id 1200):** a process spawned by
   Send anyway reads registry `busy` for its whole next wait, so the session lists as
   processing. That fails safe (the client queues). The cause is not yet known.
+
+## forge-ci
+
+- **status:** fork-only (forge infrastructure; never filed upstream)
+- **commits:** this PR (deploy-standard-2026-11 p6c)
+- **upstream-pr:** none
+- **files:** `.github/workflows/forge-ci.yml`
+- **why:** from 1.37.9, forge deploys `forge-local` commits with `forge-deploy cloudcli`
+  (Deploy, below), which reads GitHub CI on the commit it deploys. Upstream's workflows run
+  only on `workflow_dispatch`, `release` or the `electron-app` branch, so a `forge-local`
+  commit had 0 checks. ci-wait reads that as pending, and forge-deploy refuses at its ceiling
+  (exit 75). The workflow runs `npm ci`, `npm run build` and `npm test` (server) on push and PR
+  to `forge-local`, with `contents: read` and actions pinned by full SHA. The server suite has a
+  known load flake (see the sync notes above): re-run a red job. Never `continue-on-error` it,
+  because a red run must block the deploy.
+- **probe:** three-state; exits 0 when a workflow at `<ref>` runs on a push to `forge-local`:
+  ```
+  python3 - <ref> <<'PY'
+  import subprocess, sys, yaml
+  ref = sys.argv[1]
+  ls = subprocess.run(["git", "ls-tree", "--name-only", f"{ref}:.github/workflows"],
+                      capture_output=True, text=True)
+  if ls.returncode != 0 or not ls.stdout.strip(): sys.exit(2)
+  for name in ls.stdout.split():
+      doc = yaml.safe_load(subprocess.run(["git", "show", f"{ref}:.github/workflows/{name}"],
+                                          capture_output=True, text=True).stdout) or {}
+      on = doc.get(True, doc.get("on")) or {}
+      push = on.get("push") if isinstance(on, dict) else None
+      if isinstance(push, dict) and "forge-local" in (push.get("branches") or []): sys.exit(0)
+  sys.exit(1)
+  PY
+  ```
+  It reads `v1.37.9` → **1** and `forge-local` (with this patch) → **0**.
+- **last-verified:** `v1.37.9` on 2026-12-19.
+
+---
 
 ---
 
