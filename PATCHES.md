@@ -783,8 +783,10 @@ On 2026-11-22 all **eight** live probes read `1` against `v1.37.9` and `0` again
   because a red run must block the deploy.
   The `npm ci` step gets the job's read-only `GITHUB_TOKEN`, because `@vscode/ripgrep`'s postinstall
   downloads through api.github.com and runner IPs are rate-limited without it (403, first run
-  2026-12-19). Every dependency's install script in that step can read the token. It is
-  `contents: read` on a public repo and expires with the job.
+  2026-12-19). Every dependency's install script in that step can read the token, and the
+  ripgrep postinstall prints its request headers, token included, into the public job log, where
+  only GitHub's masking hides it. It is `contents: read` on a public repo and expires with the
+  job; keep it that way.
 - **probe:** three-state; exits 0 when a workflow at `<ref>` runs on a push to `forge-local`:
   ```
   python3 - <ref> <<'PY'

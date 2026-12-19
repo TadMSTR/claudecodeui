@@ -26,8 +26,10 @@ jobs:
           node-version-file: .nvmrc
       # @vscode/ripgrep's postinstall fetches its binary through api.github.com, and an
       # unauthenticated call from a shared runner IP is rate-limited (403). It reads
-      # GITHUB_TOKEN and sends it to api.github.com only. This is the job's own token, read-only
-      # (permissions above), and it is given to this step alone.
+      # GITHUB_TOKEN and sends it to api.github.com only. It also prints its request headers,
+      # token included, into this public job log: GitHub's masking (***) is the only control
+      # there, so never widen `permissions:` for this job. This is the job's own token,
+      # read-only (permissions above), and it is given to this step alone.
       - run: npm ci --no-audit --no-fund
         env:
           GITHUB_TOKEN: ${{ github.token }}
